@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Party Guest Attendance</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f4f6fb;color:#20243a}
+header{background:linear-gradient(135deg,#392b78,#7956c8);color:white;padding:28px 18px;text-align:center}
+header h1{margin:0 0 8px;font-size:28px}header p{margin:0;color:#e9e3ff}
+main{max-width:900px;margin:22px auto;padding:0 14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.stat,.panel{background:white;border-radius:14px;padding:17px;box-shadow:0 3px 14px #20243a0d}
+.stat strong{display:block;font-size:27px;color:#563da0;margin-top:7px}
+.panel{margin-bottom:16px}.panel h2{font-size:18px;margin:0 0 14px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr auto;gap:10px}
+input{width:100%;padding:12px;border:1px solid #d9dbea;border-radius:9px;font-size:15px;min-width:0}
+button{border:0;border-radius:9px;padding:12px 16px;background:#6546b5;color:white;font-weight:bold;font-size:14px;cursor:pointer}
+button:hover{filter:brightness(.95)}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.toolbar input{flex:1;min-width:180px}.toolbar button{background:#e9e4f7;color:#49328b}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 9px;border-bottom:1px solid #edf0f5;font-size:14px}
+th{color:#77718c;font-size:12px;text-transform:uppercase}
+.status{display:inline-block;padding:6px 9px;border-radius:20px;font-size:12px;font-weight:bold}
+.present{background:#e2f7eb;color:#187544}.absent{background:#fff1dc;color:#9a5a00}
+.smallbtn{padding:7px 10px;font-size:12px;margin:2px}.mark{background:#218653}.remove{background:#fbe8e8;color:#a52b2b}
+.empty{text-align:center;color:#888;padding:25px}
+.note{font-size:12px;color:#777;margin-top:12px}
+@media(max-width:620px){.stats{gap:8px}.stat{padding:12px;font-size:12px}.stat strong{font-size:23px}.formgrid{grid-template-columns:1fr}.tablewrap{overflow-x:auto}table{min-width:560px}header h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎉 Party Guest List</h1>
+  <p>Welcome! Keep track of everyone who attends your party.</p>
+</header>
+<main>
+  <section class="stats">
+    <div class="stat">Total Invited<strong id="total">0</strong></div>
+    <div class="stat">Present<strong id="present">0</strong></div>
+    <div class="stat">Not Arrived<strong id="absent">0</strong></div>
+  </section>
+
+  <section class="panel">
+    <h2>➕ Add a Guest</h2>
+    <form id="guestForm" class="formgrid">
+      <input id="guestName" placeholder="Guest name" required maxlength="70">
+      <input id="guestPhone" placeholder="Mobile number (optional)" type="tel" maxlength="20">
+      <button type="submit">Add Guest</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Guest Attendance</h2>
+    <div class="toolbar">
+      <input id="search" placeholder="🔍 Search guest name or phone">
+      <button type="button" id="allBtn">All</button>
+      <button type="button" id="presentBtn">Present</button>
+      <button type="button" id="absentBtn">Not Arrived</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>Name</th><th>Mobile</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="guestRows"></tbody>
+      </table>
+      <div id="empty" class="empty">No guests added yet. Add your first guest above.</div>
+    </div>
+    <p class="note">Your guest list is saved on this device in this browser.</p>
+  </section>
+</main>
+<script>
+const KEY = "party_guest_attendance_v1";
+let guests = [];
+try { guests = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e) { guests = []; }
+let filter = "all";
+const $ = id => document.getElementById(id);
+function save(){ localStorage.setItem(KEY, JSON.stringify(guests)); render(); }
+function render(){
+  $("total").textContent = guests.length;
+  $("present").textContent = guests.filter(g=>g.present).length;
+  $("absent").textContent = guests.filter(g=>!g.present).length;
+  const q = $("search").value.trim().toLowerCase();
+  const shown = guests.filter(g => {
+    const matches = (g.name+" "+g.phone).toLowerCase().includes(q);
+    return matches && (filter==="all" || (filter==="present" ? g.present : !g.present));
+  });
+  $("guestRows").innerHTML = "";
+  $("empty").style.display = shown.length ? "none" : "block";
+  shown.forEach((g,i)=>{
+    const actualIndex = guests.indexOf(g);
+    const tr = document.createElement("tr");
+    const values = [String(actualIndex+1),g.name,g.phone||"—"];
+    values.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td);});
+    const status=document.createElement("td");
+    const badge=document.createElement("span");
+    badge.className="status "+(g.present?"present":"absent");
+    badge.textContent=g.present?"Present":"Not Arrived";
+    status.appendChild(badge);tr.appendChild(status);
+    const actions=document.createElement("td");
+    const toggle=document.createElement("button");
+    toggle.className="smallbtn "+(g.present?"":"mark");
+    toggle.textContent=g.present?"Undo":"Mark Present";
+    toggle.onclick=()=>{guests[actualIndex].present=!guests[actualIndex].present;save();};
+    const del=document.createElement("button");
+    del.className="smallbtn remove";del.textContent="Delete";
+    del.onclick=()=>{if(confirm("Delete "+g.name+" from the guest list?")){guests.splice(actualIndex,1);save();}};
+    actions.append(toggle,del);tr.appendChild(actions);
+    $("guestRows").appendChild(tr);
+  });
+}
+$("guestForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const name=$("guestName").value.trim(), phone=$("guestPhone").value.trim();
+  if(!name)return;
+  guests.push({name,phone,present:false});
+  $("guestForm").reset();save();$("guestName").focus();
+});
+$("search").addEventListener("input",render);
+$("allBtn").onclick=()=>{filter="all";render();};
+$("presentBtn").onclick=()=>{filter="present";render();};
+$("absentBtn").onclick=()=>{filter="absent";render();};
+render();
+</script>
+</body>
+</html>
